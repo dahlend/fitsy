@@ -845,6 +845,31 @@ fn base_cards(
 
 // -- Standard projections --------------------------------------------------
 
+/// AIR's FITS default for a missing latitude parameter is 90 degrees.
+/// An explicitly zero latitude defines a different Airy projection.
+#[test]
+fn airy_default_parameter_matches_wcslib() {
+    let cards = base_cards("RA---AIR", "DEC--AIR", 50.5, 50.5, 120.0, -45.0, -0.05, 0.05);
+    // WCSLIB 8.6 via Astropy, at zero-based pixel (0, 0).
+    let expected_default = (123.657_689_648_639_86, -47.418_144_915_067_19);
+    let expected_zero = (124.356_178_104_276_61, -47.843_483_358_564_065);
+    for (pv2_1, expected) in [
+        (None, expected_default),
+        (Some(0.0), expected_zero),
+        (Some(90.0), expected_default),
+    ] {
+        let mut cards = cards.clone();
+        if let Some(theta_b) = pv2_1 {
+            cards.push(format!("PV2_1   = {theta_b:>20.3}"));
+        }
+        let got = sky(&open_image(&cards), 0.0, 0.0);
+        assert!(
+            near(got.0, expected.0, 1e-8) && near(got.1, expected.1, 1e-8),
+            "AIR PV2_1={pv2_1:?}: got {got:?}, expected {expected:?}"
+        );
+    }
+}
+
 /// Build a `Wcs` for one row of `wcs_standard.csv`.
 fn wcs_for_standard_row(row: &HashMap<String, String>) -> fitsy::Wcs {
     let code = &row["projection"];
