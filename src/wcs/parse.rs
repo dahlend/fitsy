@@ -485,7 +485,13 @@ fn build_celestial_block(
     // `PV2_0..PV2_20`. Collecting only 20 silently dropped its top
     // term. TPV reuses the same slot for its own 0..=39.
     let pv_count = if is_tpv { 40 } else { PV_MAX + 1 };
-    let pv2 = collect_pv(header, pair.lat + 1, alt_suffix, pv_count);
+    let mut pv2 = collect_pv(header, pair.lat + 1, alt_suffix, pv_count);
+    if canon_code.eq_ignore_ascii_case("AIR") {
+        // Paper II Sec.5.1.9 defaults theta_b to 90 degrees. The dense
+        // PV array cannot distinguish an omitted card from an explicit zero.
+        let key = format!("PV{}_1{alt_suffix}", pair.lat + 1);
+        pv2[1] = read_optional_real(header, &key).unwrap_or(90.0);
+    }
     let projection = if is_tpv || is_tnx {
         // TAN takes no PV parameters.
         Projection::from_code(canon_code, &[])?
